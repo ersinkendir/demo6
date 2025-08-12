@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Stand Oyunu • Çocuklar için</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#e0f7fa">
+<style>
+  :root{--ui:#fff;--ink:#222;--shadow:0 6px 18px rgba(0,0,0,.15)}
+  body{margin:0;font-family:system-ui,Arial,sans-serif;background:#e6f7ff;color:var(--ink)}
+  header{position:sticky;top:0;background:var(--ui);box-shadow:var(--shadow);z-index:5}
+  .hud{display:flex;gap:12px;align-items:center;justify-content:space-between;max-width:1100px;margin:0 auto;padding:10px 14px}
+  .pill{background:#f4f6f8;border-radius:999px;padding:8px 12px}
+  .goal{font-weight:700}
+  main{max-width:1100px;margin:0 auto}
+  #stage{position:relative;height:70vh;overflow:hidden;border-radius:16px;margin:12px;box-shadow:var(--shadow);background:#000}
+  .layer{position:absolute;inset:0;background-size:cover;background-position:center;will-change:transform}
+  .street{background-image:url('img/street.jpg');animation:panX 30s linear infinite}
+  .mount{background-image:url('img/mountains.jpg');opacity:.15;filter:blur(1px);animation:panXslow 90s linear infinite}
+  @keyframes panX{from{transform:translateX(0)}to{transform:translateX(-10%)}}
+  @keyframes panXslow{from{transform:translateX(0)}to{transform:translateX(-5%)}}
+  .actor,.item{position:absolute;user-select:none;-webkit-user-drag:none}
+  .player{width:80px;height:80px;border-radius:50%;background:#4ea3ff;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;box-shadow:var(--shadow)}
+  .npc{width:56px;height:56px;border-radius:50%;background:#4444;backdrop-filter:blur(2px);animation:walk 6s linear infinite}
+  @keyframes walk{0%{transform:translateX(-10%)}100%{transform:translateX(110%)}}
+  .bounce{animation:bounce 1.2s ease-in-out infinite}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .can{width:44px;height:72px}
+  .booth{position:absolute;left:50%;transform:translateX(-50%);bottom:30px;width:min(90%,720px);display:none}
+  .vac{position:absolute;inset:0;background-image:url('img/vacation.jpg');background-size:cover;background-position:center;display:none}
+  .vac::after{content:'';position:absolute;inset:0;background:linear-gradient(#0000,#0008)}
+  .vac .banner{position:absolute;left:50%;top:12%;transform:translateX(-50%);background:#fffce8;padding:16px 22px;border-radius:14px;box-shadow:var(--shadow);font-weight:800}
+  .bar{display:flex;gap:8px;justify-content:center;padding:10px 12px}
+  button{padding:12px 16px;border:0;border-radius:12px;background:#222;color:#fff;font-size:16px;box-shadow:var(--shadow);cursor:pointer}
+  button.secondary{background:#0a7}
+  button:disabled{opacity:.5;cursor:default}
+  .install{background:#e67e22}
+  .progress{height:12px;background:#eef2f7;border-radius:999px;overflow:hidden}
+  .progress>i{display:block;height:100%;width:0;background:#27ae60;transition:width .3s}
+</style>
+</head>
+<body>
+<header>
+  <div class="hud">
+    <div class="pill">Ürün: <b id="items">0</b></div>
+    <div class="pill">Para: <b id="money">₺0</b></div>
+    <div class="pill goal">Hedef: 100₺</div>
+    <div class="progress" style="flex:1;max-width:300px"><i id="bar"></i></div>
+    <button id="install" class="install" hidden>📲 Ana Ekrana Ekle</button>
+  </div>
+</header>
+<main>
+  <div id="stage">
+    <div class="layer mount"></div>
+    <div class="layer street" id="bg"></div>
+    <div class="vac" id="vac"><div class="banner">Avrupa Tatili 🎉</div></div>
+    <img class="booth" id="booth" src="img/booth.png" alt="booth"/>
+  </div>
+  <div class="bar">
+    <button id="btnStand" disabled>📦 Stand Kur</button>
+    <button id="btnSell" disabled class="secondary">🎪 Panayırda Sat</button>
+    <button id="btnTravel" disabled>🏖️ Tatile Çık</button>
+  </div>
+  <div class="bar">
+    <button id="left">⬅️</button>
+    <button id="right">➡️</button>
+  </div>
+</main>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./service-worker.js');
+let def; const installBtn=document.getElementById('install');
+window.addEventListener('beforeinstallprompt', e=>{e.preventDefault(); def=e; installBtn.hidden=false;});
+installBtn.addEventListener('click', async()=>{installBtn.hidden=true; def?.prompt(); await def?.userChoice; def=null;});
+const stage=document.getElementById('stage');
+const itemsEl=document.getElementById('items');
+const moneyEl=document.getElementById('money');
+const bar=document.getElementById('bar');
+const btnStand=document.getElementById('btnStand');
+const btnSell=document.getElementById('btnSell');
+const btnTravel=document.getElementById('btnTravel');
+const booth=document.getElementById('booth');
+const vac=document.getElementById('vac');
+const GOAL=100;
+let items=0,money=0,stand=false;
+// Player
+const player=document.createElement('div'); player.className='actor player'; player.textContent='🙂';
+let px=40, py=stage.clientHeight-140, vx=0; stage.appendChild(player);
+// NPC
+function spawnNPC(){ const e=document.createElement('div'); e.className='actor npc'; e.style.top=(Math.random()*(stage.clientHeight-180)+60)+'px'; e.style.left=(-60)+'px'; stage.appendChild(e); setTimeout(()=>e.remove(),7000); }
+setInterval(spawnNPC,1800);
+// Items
+function spawnItem(){ const img=document.createElement('img'); img.src= Math.random()>0.5?'img/cola.png':'img/fanta.png'; img.className='item can bounce'; const w=stage.clientWidth,h=stage.clientHeight; img.style.left=Math.floor(Math.random()*(w-60))+'px'; img.style.top=Math.floor(Math.random()*(h-160)+40)+'px'; img.addEventListener('click',()=>pick(img)); stage.appendChild(img); setTimeout(()=>img.remove(),15000); }
+function pick(el){ if(!el.parentNode) return; items++; itemsEl.textContent=items; el.remove(); if(items>=5) btnStand.disabled=false; }
+function updateBar(){ const val=Math.min(100, Math.floor(money/GOAL*100)); bar.style.width=val+'%'; btnTravel.disabled = money<GOAL; }
+function loop(){ px+=vx; px=Math.max(0, Math.min(px, stage.clientWidth-80)); player.style.left=px+'px'; player.style.top=py+'px'; requestAnimationFrame(loop); }
+loop();
+document.getElementById('left').onmousedown=()=>vx=-3; document.getElementById('right').onmousedown=()=>vx=3; document.body.onmouseup=()=>vx=0;
+document.getElementById('left').ontouchstart=e=>{e.preventDefault();vx=-3}; document.getElementById('right').ontouchstart=e=>{e.preventDefault();vx=3}; document.getElementById('left').ontouchend=document.getElementById('right').ontouchend=()=>{vx=0};
+function setupStand(){ if(items<5) return; stand=true; btnStand.disabled=true; btnSell.disabled=false; booth.style.display='block'; }
+function sellAtFair(){ if(!stand) return; const sold=items; const earned=sold*5; items=0; itemsEl.textContent=items; money+=earned; moneyEl.textContent='₺'+money; btnSell.disabled=true; booth.style.display='none'; stand=false; updateBar(); }
+function travel(){ if(money<GOAL) return; vac.style.display='block'; setTimeout(()=>{ vac.style.display='none'; }, 5000); money -= GOAL; moneyEl.textContent='₺'+money; updateBar(); }
+btnStand.onclick=setupStand; btnSell.onclick=sellAtFair; btnTravel.onclick=travel;
+// initial
+for(let i=0;i<12;i++) spawnItem(); setInterval(spawnItem,3000);
+</script></body></html>
